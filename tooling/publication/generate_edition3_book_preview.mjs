@@ -5,6 +5,8 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
 
+import { verifyPublicationAuthority } from "./edition3-publication-authority.mjs";
+
 const root = resolve(process.cwd());
 const householdPackage = "applications/the-field-household";
 const argValue = name => {
@@ -2570,5 +2572,10 @@ const publicationAuthority = {
 };
 
 const metadata = { schema: "spin23-edition3-book/v1", edition: "3.2 admissibility preview", generatedAt: "2026-10-25T00:00:00.000Z", publicationAuthority, numberedCorpusDocuments: numberedCount, citationCount: allSources.length, citationDigest: sourceDigest, taxonomy, archetypes, chapters: chapters.map((chapter, index) => ({ number: index + 1, slug: chapter.slug, title: typeset(chapter.title), taxonomy: chapterTaxonomy[chapter.slug], archetype: chapterArchetype[chapter.slug], sourceCount: chapter.sources.length, sources: chapter.sources })), proofDetails: proofDetails.map(detail => ({ slug: detail.slug, title: typeset(detail.title), taxonomy: detail.taxonomy, archetype: detail.archetype, certificates: detail.certificates, sources: detail.sources })), claimDetails: claimDetails.map(detail => ({ slug: detail.slug, chapter: detail.chapter.slug, heading: typeset(detail.heading), claim: typeset(detail.claim), claimIndex: detail.claimIndex, taxonomy: detail.taxonomy, archetype: detail.archetype, sources: detail.sources })), findings: findings.map(finding => ({ ...finding, title: typeset(finding.title), statement: typeset(finding.statement), boundary: typeset(finding.boundary), taxonomy: statusTaxonomy(finding.status), archetype: statusArchetype(finding.status) })), frontiers: frontiers.map(frontier => ({ ...frontier, title: typeset(frontier.title), question: typeset(frontier.question), advance: typeset(frontier.advance), stop: typeset(frontier.stop), taxonomy: frontierTaxonomy(frontier.id), archetype: frontierArchetype(frontier.id) })) };
-if (!siteOnly) writeFileSync(join(bookRoot, "book.json"), `${JSON.stringify(metadata, null, 2)}\n`);
+const metadataPath = join(bookRoot, "book.json");
+if (siteOnly) {
+  verifyPublicationAuthority(metadata, JSON.parse(readFileSync(metadataPath, "utf8")));
+} else {
+  writeFileSync(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`);
+}
 console.log(JSON.stringify({ bookRoot: relative(root, bookRoot), siteRoot: relative(root, siteRoot), chapters: chapters.length, claims: claimDetails.length, findings: findings.length, frontiers: frontiers.length, citations: allSources.length, libraryDocuments: librarySources.length, digest: sourceDigest }, null, 2));
