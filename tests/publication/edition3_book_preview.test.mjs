@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
+import { verifyPublicationAuthority } from "../../tooling/publication/edition3-publication-authority.mjs";
 
 const root = new URL("../../", import.meta.url);
 const siteRoot = pathToFileURL(`${resolve(process.env.EDITION3_SITE_ROOT || "docs/edition-3")}/`);
@@ -10,6 +11,29 @@ const metadata = JSON.parse(readFileSync(new URL("book/edition-3/book.json", roo
 const coverMarkdown = readFileSync(new URL("book/edition-3/README.md", root), "utf8");
 const coverHtml = readFileSync(new URL("index.html", siteRoot), "utf8");
 const repositoryReadme = readFileSync(new URL("README.md", root), "utf8");
+
+test("publication authority compares the declared fields without treating object key order as content", () => {
+  const mirror = Object.fromEntries(Object.entries(metadata).reverse());
+  mirror.presentation = { navigation: "mirror-specific" };
+  mirror.findings = metadata.findings.map(finding => Object.fromEntries(Object.entries(finding).reverse()));
+  assert.doesNotThrow(() => verifyPublicationAuthority(metadata, mirror));
+});
+
+test("publication authority detects finding drift even with the same citation digest and counts", () => {
+  const computed = structuredClone(metadata);
+  computed.findings.find(finding => finding.id === "E3-F01").title += " (changed)";
+  assert.throws(() => verifyPublicationAuthority(computed, metadata), /compiled publication: findings\./u);
+});
+
+test("publication authority rejects a changed field list and a missing authoritative field", () => {
+  const shortened = structuredClone(metadata);
+  shortened.publicationAuthority.authoritativeFields.pop();
+  assert.throws(() => verifyPublicationAuthority(metadata, shortened), /different publicationAuthority\.authoritativeFields list/u);
+
+  const missing = { ...metadata };
+  delete missing.citationDigest;
+  assert.throws(() => verifyPublicationAuthority(metadata, missing), /compiled publication: citationDigest\./u);
+});
 
 test("Edition 3 exposes matching Markdown and HTML books", () => {
   assert.equal(metadata.schema, "spin23-edition3-book/v1");
